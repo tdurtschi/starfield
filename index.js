@@ -97,6 +97,82 @@ const satellite = (initialSpeed, repeatInterval) => () => {
     requestAnimationFrame(updateAnimation);
 }
 
+const trailColors = ["#FFFFFF", "#FFFFFF", "#cdbbff", "#9a99cb"]; // double white = higher probability
+
+const cursorTrail = () => {
+    const canvas = document.createElement("canvas");
+    canvas.id = "cursor-trail";
+    canvas.style.cssText = "position:fixed;top:0;left:0;pointer-events:none;z-index:9999;";
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    document.body.appendChild(canvas);
+
+    const ctx = canvas.getContext("2d");
+    const particles = [];
+    const LIFETIME = 1400;
+    const SPREAD = 1.4;
+
+    window.addEventListener("resize", () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    });
+
+    let prevX = null, prevY = null;
+
+    window.addEventListener("mousemove", (e) => {
+        const dx = prevX === null ? 0 : e.clientX - prevX;
+        const dy = prevY === null ? 0 : e.clientY - prevY;
+        prevX = e.clientX;
+        prevY = e.clientY;
+
+        const speed = Math.sqrt(dx * dx + dy * dy);
+        const nx = speed > 0 ? dx / speed : 0;
+        const ny = speed > 0 ? dy / speed : 0;
+        const tailStrength = Math.min(speed * 0.15, 1.5);
+
+        const steps = Math.max(1, Math.floor(speed / 8));
+        for (let s = 0; s < steps; s++) {
+            const t = steps === 1 ? 1 : s / (steps - 1);
+            const ix = e.clientX - dx * (1 - t);
+            const iy = e.clientY - dy * (1 - t);
+            const count = Math.floor(Math.random() * 2) + 2;
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: ix,
+                    y: iy,
+                    vx: -nx * tailStrength + (Math.random() - 0.5) * SPREAD,
+                    vy: -ny * tailStrength + (Math.random() - 0.5) * SPREAD,
+                    size: Math.random() > 0.6 ? (Math.random() > 0.5 ? 4 : 3) : 2,
+                    color: trailColors[Math.floor(Math.random() * trailColors.length)],
+                    born: performance.now(),
+                });
+            }
+        }
+    });
+
+    const draw = (now) => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            const age = now - p.born;
+            if (age >= LIFETIME) {
+                particles.splice(i, 1);
+                continue;
+            }
+            const alpha = 1 - age / LIFETIME;
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = p.color;
+            ctx.fillRect(p.x, p.y, p.size, p.size);
+            p.x += p.vx;
+            p.y += p.vy;
+        }
+        ctx.globalAlpha = 1;
+        requestAnimationFrame(draw);
+    };
+
+    requestAnimationFrame(draw);
+};
+
 export default function Starfield(options) {
     const { target, satelliteSpeed, satelliteInterval } = options;
     const dataUrl = generateStarfieldImage(options);
@@ -107,4 +183,6 @@ export default function Starfield(options) {
     doSatellite = satellite(satelliteSpeed, satelliteInterval)
 
     setTimeout(doSatellite, satelliteInterval ?? 5000);
+
+    cursorTrail();
 }
