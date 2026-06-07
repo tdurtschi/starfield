@@ -109,12 +109,39 @@ const cursorTrail = () => {
 
     const ctx = canvas.getContext("2d");
     const particles = [];
+    const shockwaves = [];
     const LIFETIME = 2800;
     const SPREAD = 0.7;
+    const WAVE_SPEED = 6;
+    const WAVE_LIFETIME = 1800;
+    const WAVE_BAND = 25;
+    const WAVE_KICK = 0.3;
 
     window.addEventListener("resize", () => {
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
+    });
+
+    // Ambient particles so the shockwave always has debris to disturb
+    const spawnAmbient = () => {
+        const count = Math.floor(Math.random() * 3) + 2;
+        for (let i = 0; i < count; i++) {
+            particles.push({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                vx: (Math.random() - 0.5) * 0.25,
+                vy: (Math.random() - 0.5) * 0.25,
+                size: 1,
+                color: trailColors[Math.floor(Math.random() * trailColors.length)],
+                born: performance.now(),
+                lifetime: 4000 + Math.random() * 2000,
+            });
+        }
+    };
+    setInterval(spawnAmbient, 300);
+
+    window.addEventListener("click", (e) => {
+        shockwaves.push({ x: e.clientX, y: e.clientY, radius: 0, born: performance.now() });
     });
 
     let prevX = null, prevY = null;
@@ -152,20 +179,48 @@ const cursorTrail = () => {
 
     const draw = (now) => {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Draw and expand shockwaves, kick nearby particles
+        for (let w = shockwaves.length - 1; w >= 0; w--) {
+            const wave = shockwaves[w];
+            const age = now - wave.born;
+            if (age >= WAVE_LIFETIME) { shockwaves.splice(w, 1); continue; }
+
+            wave.radius += WAVE_SPEED;
+
+            const alpha = (1 - age / WAVE_LIFETIME) * 0.07;
+            ctx.globalAlpha = alpha;
+            ctx.strokeStyle = "#c9b8ff";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
+            ctx.stroke();
+
+            for (const p of particles) {
+                const pdx = p.x - wave.x;
+                const pdy = p.y - wave.y;
+                const dist = Math.sqrt(pdx * pdx + pdy * pdy);
+                if (dist > 0 && Math.abs(dist - wave.radius) < WAVE_BAND) {
+                    const strength = WAVE_KICK * (1 - Math.abs(dist - wave.radius) / WAVE_BAND);
+                    p.vx += (pdx / dist) * strength;
+                    p.vy += (pdy / dist) * strength;
+                }
+            }
+        }
+
+        // Draw particles
         for (let i = particles.length - 1; i >= 0; i--) {
             const p = particles[i];
+            const lifetime = p.lifetime ?? LIFETIME;
             const age = now - p.born;
-            if (age >= LIFETIME) {
-                particles.splice(i, 1);
-                continue;
-            }
-            const alpha = 1 - age / LIFETIME;
-            ctx.globalAlpha = alpha;
+            if (age >= lifetime) { particles.splice(i, 1); continue; }
+            ctx.globalAlpha = 1 - age / lifetime;
             ctx.fillStyle = p.color;
             ctx.fillRect(p.x, p.y, p.size, p.size);
             p.x += p.vx;
             p.y += p.vy;
         }
+
         ctx.globalAlpha = 1;
         requestAnimationFrame(draw);
     };
