@@ -97,7 +97,7 @@ const satellite = (initialSpeed, repeatInterval) => () => {
     requestAnimationFrame(updateAnimation);
 }
 
-const trailColors = ["#FFFFFF", "#FFFFFF", "#cdbbff", "#9a99cb"]; // double white = higher probability
+const trailColors = ["#FFFFFF", "#FFFFFF", "#FFFFFF", "#e8d8ff", "#c9b8ff", "#cdbbff"]; // triple white = higher probability
 
 const cursorTrail = () => {
     const canvas = document.createElement("canvas");
@@ -109,8 +109,8 @@ const cursorTrail = () => {
 
     const ctx = canvas.getContext("2d");
     const particles = [];
-    const LIFETIME = 1400;
-    const SPREAD = 1.4;
+    const LIFETIME = 2800;
+    const SPREAD = 0.7;
 
     window.addEventListener("resize", () => {
         canvas.width = window.innerWidth;
@@ -128,7 +128,7 @@ const cursorTrail = () => {
         const speed = Math.sqrt(dx * dx + dy * dy);
         const nx = speed > 0 ? dx / speed : 0;
         const ny = speed > 0 ? dy / speed : 0;
-        const tailStrength = Math.min(speed * 0.15, 1.5);
+        const tailStrength = Math.min(speed * 0.075, 0.75);
 
         const steps = Math.max(1, Math.floor(speed / 8));
         for (let s = 0; s < steps; s++) {
