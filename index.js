@@ -126,22 +126,13 @@ const cursorTrail = () => {
         shockwaves.push({ x: e.clientX + window.scrollX, y: e.clientY + window.scrollY, radius: 0, born: performance.now() });
     });
 
-    let prevX = null, prevY = null;
-    window.addEventListener("scroll", () => { prevX = null; prevY = null; });
-
-    window.addEventListener("mousemove", (e) => {
-        const x = e.clientX + window.scrollX;
-        const y = e.clientY + window.scrollY;
-        const dx = prevX === null ? 0 : x - prevX;
-        const dy = prevY === null ? 0 : y - prevY;
-        prevX = x;
-        prevY = y;
-
+    const spawnParticles = (x, y, prevPx, prevPy) => {
+        const dx = prevPx === null ? 0 : x - prevPx;
+        const dy = prevPy === null ? 0 : y - prevPy;
         const speed = Math.sqrt(dx * dx + dy * dy);
         const nx = speed > 0 ? dx / speed : 0;
         const ny = speed > 0 ? dy / speed : 0;
         const tailStrength = Math.min(speed * 0.075, 0.75);
-
         const steps = Math.max(1, Math.floor(speed / 8));
         for (let s = 0; s < steps; s++) {
             const t = steps === 1 ? 1 : s / (steps - 1);
@@ -150,8 +141,7 @@ const cursorTrail = () => {
             const count = Math.floor(Math.random() * 2) + 2;
             for (let i = 0; i < count; i++) {
                 particles.push({
-                    x: ix,
-                    y: iy,
+                    x: ix, y: iy,
                     vx: -nx * tailStrength + (Math.random() - 0.5) * SPREAD,
                     vy: -ny * tailStrength + (Math.random() - 0.5) * SPREAD,
                     size: Math.random() > 0.6 ? (Math.random() > 0.5 ? 4 : 3) : 2,
@@ -160,6 +150,43 @@ const cursorTrail = () => {
                 });
             }
         }
+    };
+
+    let prevX = null, prevY = null;
+    window.addEventListener("scroll", () => { prevX = null; prevY = null; });
+    window.addEventListener("mousemove", (e) => {
+        const x = e.clientX + window.scrollX;
+        const y = e.clientY + window.scrollY;
+        spawnParticles(x, y, prevX, prevY);
+        prevX = x;
+        prevY = y;
+    });
+
+    // Idle rose curve
+    const IDLE_TIMEOUT = 5000;
+    const IDLE_RADIUS = 250;
+    const IDLE_SPEED = 0.018;
+    let idleTheta = 0;
+    let idleK = 3;
+    let idleCx = 0, idleCy = 0;
+    let idlePrevX = null, idlePrevY = null;
+    let idleActive = false;
+
+    const startIdle = () => {
+        idleActive = true;
+        idleTheta = 0;
+        idlePrevX = null;
+        idlePrevY = null;
+        idleK = [2, 3, 5][Math.floor(Math.random() * 3)];
+        idleCx = window.innerWidth / 2 + window.scrollX;
+        idleCy = window.innerHeight / 2 + window.scrollY;
+    };
+
+    let idleTimer = setTimeout(startIdle, IDLE_TIMEOUT);
+    window.addEventListener("mousemove", () => {
+        idleActive = false;
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(startIdle, IDLE_TIMEOUT);
     });
 
     const draw = (now) => {
@@ -190,6 +217,25 @@ const cursorTrail = () => {
                     p.vx += (pdx / dist) * strength;
                     p.vy += (pdy / dist) * strength;
                 }
+            }
+        }
+
+        // Idle rose curve
+        if (idleActive) {
+            const r = Math.cos(idleK * idleTheta) * IDLE_RADIUS;
+            const ix = idleCx + r * Math.cos(idleTheta);
+            const iy = idleCy + r * Math.sin(idleTheta);
+            spawnParticles(ix, iy, idlePrevX, idlePrevY);
+            idlePrevX = ix;
+            idlePrevY = iy;
+            idleTheta += IDLE_SPEED;
+            if (idleTheta >= Math.PI * 2) {
+                idleTheta = 0;
+                idlePrevX = null;
+                idlePrevY = null;
+                idleK = [2, 3, 4, 5][Math.floor(Math.random() * 4)];
+                idleCx = window.innerWidth / 2 + window.scrollX;
+                idleCy = window.innerHeight / 2 + window.scrollY;
             }
         }
 
