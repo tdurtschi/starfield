@@ -167,7 +167,16 @@ const cursorTrail = () => {
     const IDLE_RADIUS = 250;
     const IDLE_SPEED = 0.018;
     let idleTheta = 0;
-    let idleK = 3;
+    const randomK = () => {
+        let n, d;
+        do {
+            n = Math.floor(Math.random() * 7) + 1;
+            d = Math.floor(Math.random() * 4) + 1;
+        } while (n === d);
+        const period = (n * d) % 2 === 1 ? d * Math.PI : 2 * d * Math.PI;
+        return { k: n / d, period };
+    };
+    let { k: idleK, period: idlePeriod } = randomK();
     let idleCx = 0, idleCy = 0;
     let idlePrevX = null, idlePrevY = null;
     let idleActive = false;
@@ -177,7 +186,7 @@ const cursorTrail = () => {
         idleTheta = 0;
         idlePrevX = null;
         idlePrevY = null;
-        idleK = [2, 3, 5][Math.floor(Math.random() * 3)];
+        ({ k: idleK, period: idlePeriod } = randomK());
         idleCx = window.innerWidth / 2 + window.scrollX;
         idleCy = window.innerHeight / 2 + window.scrollY;
     };
@@ -229,11 +238,11 @@ const cursorTrail = () => {
             idlePrevX = ix;
             idlePrevY = iy;
             idleTheta += IDLE_SPEED;
-            if (idleTheta >= Math.PI * 2) {
+            if (idleTheta >= idlePeriod) {
                 idleTheta = 0;
                 idlePrevX = null;
                 idlePrevY = null;
-                idleK = [2, 3, 4, 5][Math.floor(Math.random() * 4)];
+                ({ k: idleK, period: idlePeriod } = randomK());
                 idleCx = window.innerWidth / 2 + window.scrollX;
                 idleCy = window.innerHeight / 2 + window.scrollY;
             }
