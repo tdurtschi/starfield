@@ -102,9 +102,9 @@ const trailColors = ["#FFFFFF", "#FFFFFF", "#FFFFFF", "#e8d8ff", "#c9b8ff", "#cd
 const cursorTrail = () => {
     const canvas = document.createElement("canvas");
     canvas.id = "cursor-trail";
-    canvas.style.cssText = "position:fixed;top:0;left:0;pointer-events:none;z-index:9999;";
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+    canvas.style.cssText = "position:absolute;top:0;left:0;pointer-events:none;z-index:9999;";
+    canvas.width = document.body.scrollWidth;
+    canvas.height = document.body.scrollHeight;
     document.body.appendChild(canvas);
 
     const ctx = canvas.getContext("2d");
@@ -118,39 +118,24 @@ const cursorTrail = () => {
     const WAVE_KICK = 0.3;
 
     window.addEventListener("resize", () => {
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
+        canvas.width = document.body.scrollWidth;
+        canvas.height = document.body.scrollHeight;
     });
 
-    // Ambient particles so the shockwave always has debris to disturb
-    const spawnAmbient = () => {
-        const count = Math.floor(Math.random() * 3) + 2;
-        for (let i = 0; i < count; i++) {
-            particles.push({
-                x: Math.random() * canvas.width,
-                y: Math.random() * canvas.height,
-                vx: (Math.random() - 0.5) * 0.25,
-                vy: (Math.random() - 0.5) * 0.25,
-                size: 1,
-                color: trailColors[Math.floor(Math.random() * trailColors.length)],
-                born: performance.now(),
-                lifetime: 4000 + Math.random() * 2000,
-            });
-        }
-    };
-    setInterval(spawnAmbient, 300);
-
     window.addEventListener("click", (e) => {
-        shockwaves.push({ x: e.clientX, y: e.clientY, radius: 0, born: performance.now() });
+        shockwaves.push({ x: e.clientX + window.scrollX, y: e.clientY + window.scrollY, radius: 0, born: performance.now() });
     });
 
     let prevX = null, prevY = null;
+    window.addEventListener("scroll", () => { prevX = null; prevY = null; });
 
     window.addEventListener("mousemove", (e) => {
-        const dx = prevX === null ? 0 : e.clientX - prevX;
-        const dy = prevY === null ? 0 : e.clientY - prevY;
-        prevX = e.clientX;
-        prevY = e.clientY;
+        const x = e.clientX + window.scrollX;
+        const y = e.clientY + window.scrollY;
+        const dx = prevX === null ? 0 : x - prevX;
+        const dy = prevY === null ? 0 : y - prevY;
+        prevX = x;
+        prevY = y;
 
         const speed = Math.sqrt(dx * dx + dy * dy);
         const nx = speed > 0 ? dx / speed : 0;
@@ -160,8 +145,8 @@ const cursorTrail = () => {
         const steps = Math.max(1, Math.floor(speed / 8));
         for (let s = 0; s < steps; s++) {
             const t = steps === 1 ? 1 : s / (steps - 1);
-            const ix = e.clientX - dx * (1 - t);
-            const iy = e.clientY - dy * (1 - t);
+            const ix = x - dx * (1 - t);
+            const iy = y - dy * (1 - t);
             const count = Math.floor(Math.random() * 2) + 2;
             for (let i = 0; i < count; i++) {
                 particles.push({
@@ -211,10 +196,9 @@ const cursorTrail = () => {
         // Draw particles
         for (let i = particles.length - 1; i >= 0; i--) {
             const p = particles[i];
-            const lifetime = p.lifetime ?? LIFETIME;
             const age = now - p.born;
-            if (age >= lifetime) { particles.splice(i, 1); continue; }
-            ctx.globalAlpha = 1 - age / lifetime;
+            if (age >= LIFETIME) { particles.splice(i, 1); continue; }
+            ctx.globalAlpha = 1 - age / LIFETIME;
             ctx.fillStyle = p.color;
             ctx.fillRect(p.x, p.y, p.size, p.size);
             p.x += p.vx;
