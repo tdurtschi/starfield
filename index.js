@@ -153,30 +153,56 @@ const cursorTrail = () => {
     };
 
 
-    // Rose curve animation
-    const IDLE_RADIUS = 250;
-    const IDLE_SPEED = 0.018;
-    let idleTheta = 0;
-    const randomK = () => {
-        let n, d;
-        do {
-            n = Math.floor(Math.random() * 7) + 1;
-            d = Math.floor(Math.random() * 4) + 1;
-        } while (n === d);
-        const period = (n * d) % 2 === 1 ? d * Math.PI : 2 * d * Math.PI;
-        return { k: n / d, period };
-    };
-    let { k: idleK, period: idlePeriod } = randomK();
-    let idleCx = window.innerWidth / 2 + window.scrollX;
-    let idleCy = window.innerHeight / 2 + window.scrollY;
-    let idleTargetCx = idleCx, idleTargetCy = idleCy;
-    let idlePrevX = null, idlePrevY = null;
-    const IDLE_LERP = 0.04;
+    // Comet system
+    let cometState = null;
+    const COMET_DT = 0.00073; // ~1370 frames (~23s) to cross at 60fps
+    const COMET_INTERVAL_MIN = 30000;
+    const COMET_INTERVAL_MAX = 70000;
 
-    window.addEventListener("scroll", () => {
-        idleTargetCx = window.innerWidth / 2 + window.scrollX;
-        idleTargetCy = window.innerHeight / 2 + window.scrollY;
-    });
+    const launchComet = () => {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const sx = window.scrollX;
+        const sy = window.scrollY;
+        const MARGIN = 120;
+        const horizontal = Math.random() > 0.5;
+        let p0, p2, cp;
+
+        if (horizontal) {
+            const fromLeft = Math.random() > 0.5;
+            const y0 = sy + vh * (0.1 + Math.random() * 0.8);
+            const y2 = sy + vh * (0.1 + Math.random() * 0.8);
+            p0 = fromLeft ? { x: sx - MARGIN, y: y0 } : { x: sx + vw + MARGIN, y: y0 };
+            p2 = fromLeft ? { x: sx + vw + MARGIN, y: y2 } : { x: sx - MARGIN, y: y2 };
+            // cp near the midpoint with a small perpendicular (vertical) nudge
+            const midY = (p0.y + p2.y) / 2;
+            cp = { x: (p0.x + p2.x) / 2, y: midY + (Math.random() - 0.5) * vh * 0.18 };
+        } else {
+            const fromTop = Math.random() > 0.5;
+            const x0 = sx + vw * (0.1 + Math.random() * 0.8);
+            const x2 = sx + vw * (0.1 + Math.random() * 0.8);
+            p0 = fromTop ? { x: x0, y: sy - MARGIN } : { x: x0, y: sy + vh + MARGIN };
+            p2 = fromTop ? { x: x2, y: sy + vh + MARGIN } : { x: x2, y: sy - MARGIN };
+            // cp near the midpoint with a small perpendicular (horizontal) nudge
+            const midX = (p0.x + p2.x) / 2;
+            cp = { x: midX + (Math.random() - 0.5) * vw * 0.18, y: (p0.y + p2.y) / 2 };
+        }
+
+        cometState = { p0, p2, cp, t: 0, prevX: null, prevY: null };
+    };
+
+    const scheduleComet = () => {
+        const delay = COMET_INTERVAL_MIN + Math.random() * (COMET_INTERVAL_MAX - COMET_INTERVAL_MIN);
+        setTimeout(launchComet, delay);
+    };
+
+    const bezierPoint = (t, p0, cp, p2) => {
+        const mt = 1 - t;
+        return {
+            x: mt * mt * p0.x + 2 * mt * t * cp.x + t * t * p2.x,
+            y: mt * mt * p0.y + 2 * mt * t * cp.y + t * t * p2.y,
+        };
+    };
 
     const draw = (now) => {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -209,22 +235,32 @@ const cursorTrail = () => {
             }
         }
 
-        // Idle rose curve
-        {
-            idleCx += (idleTargetCx - idleCx) * IDLE_LERP;
-            idleCy += (idleTargetCy - idleCy) * IDLE_LERP;
-            const r = Math.cos(idleK * idleTheta) * IDLE_RADIUS;
-            const ix = idleCx + r * Math.cos(idleTheta);
-            const iy = idleCy + r * Math.sin(idleTheta);
-            spawnParticles(ix, iy, idlePrevX, idlePrevY);
-            idlePrevX = ix;
-            idlePrevY = iy;
-            idleTheta += IDLE_SPEED;
-            if (idleTheta >= idlePeriod) {
-                idleTheta = 0;
-                idlePrevX = null;
-                idlePrevY = null;
-                ({ k: idleK, period: idlePeriod } = randomK());
+        // Comet
+        if (cometState) {
+            const pos = bezierPoint(cometState.t, cometState.p0, cometState.cp, cometState.p2);
+            const beforeSpawn = particles.length;
+            spawnParticles(pos.x, pos.y, cometState.prevX, cometState.prevY);
+            spawnParticles(pos.x, pos.y, cometState.prevX, cometState.prevY);
+            spawnParticles(pos.x, pos.y, cometState.prevX, cometState.prevY);
+            for (let i = beforeSpawn; i < particles.length; i++) {
+                particles[i].vx /= 3;
+                particles[i].vy /= 3;
+            }
+
+            // Comet head
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fillRect(pos.x - 1, pos.y - 1, 3, 3);
+            ctx.globalAlpha = 0.35;
+            ctx.fillStyle = "#c9b8ff";
+            ctx.fillRect(pos.x - 3, pos.y - 3, 7, 7);
+
+            cometState.prevX = pos.x;
+            cometState.prevY = pos.y;
+            cometState.t += COMET_DT;
+            if (cometState.t >= 1) {
+                cometState = null;
+                scheduleComet();
             }
         }
 
@@ -245,6 +281,7 @@ const cursorTrail = () => {
     };
 
     requestAnimationFrame(draw);
+    setTimeout(launchComet, 8000 + Math.random() * 7000); // first comet 8–15s after load
 };
 
 export default function Starfield(options) {
