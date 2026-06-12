@@ -152,18 +152,8 @@ const cursorTrail = () => {
         }
     };
 
-    let prevX = null, prevY = null;
-    window.addEventListener("scroll", () => { prevX = null; prevY = null; });
-    window.addEventListener("mousemove", (e) => {
-        const x = e.clientX + window.scrollX;
-        const y = e.clientY + window.scrollY;
-        spawnParticles(x, y, prevX, prevY);
-        prevX = x;
-        prevY = y;
-    });
 
-    // Idle rose curve
-    const IDLE_TIMEOUT = 5000;
+    // Rose curve animation
     const IDLE_RADIUS = 250;
     const IDLE_SPEED = 0.018;
     let idleTheta = 0;
@@ -177,25 +167,15 @@ const cursorTrail = () => {
         return { k: n / d, period };
     };
     let { k: idleK, period: idlePeriod } = randomK();
-    let idleCx = 0, idleCy = 0;
+    let idleCx = window.innerWidth / 2 + window.scrollX;
+    let idleCy = window.innerHeight / 2 + window.scrollY;
+    let idleTargetCx = idleCx, idleTargetCy = idleCy;
     let idlePrevX = null, idlePrevY = null;
-    let idleActive = false;
+    const IDLE_LERP = 0.04;
 
-    const startIdle = () => {
-        idleActive = true;
-        idleTheta = 0;
-        idlePrevX = null;
-        idlePrevY = null;
-        ({ k: idleK, period: idlePeriod } = randomK());
-        idleCx = window.innerWidth / 2 + window.scrollX;
-        idleCy = window.innerHeight / 2 + window.scrollY;
-    };
-
-    let idleTimer = setTimeout(startIdle, IDLE_TIMEOUT);
-    window.addEventListener("mousemove", () => {
-        idleActive = false;
-        clearTimeout(idleTimer);
-        idleTimer = setTimeout(startIdle, IDLE_TIMEOUT);
+    window.addEventListener("scroll", () => {
+        idleTargetCx = window.innerWidth / 2 + window.scrollX;
+        idleTargetCy = window.innerHeight / 2 + window.scrollY;
     });
 
     const draw = (now) => {
@@ -230,7 +210,9 @@ const cursorTrail = () => {
         }
 
         // Idle rose curve
-        if (idleActive) {
+        {
+            idleCx += (idleTargetCx - idleCx) * IDLE_LERP;
+            idleCy += (idleTargetCy - idleCy) * IDLE_LERP;
             const r = Math.cos(idleK * idleTheta) * IDLE_RADIUS;
             const ix = idleCx + r * Math.cos(idleTheta);
             const iy = idleCy + r * Math.sin(idleTheta);
@@ -243,8 +225,6 @@ const cursorTrail = () => {
                 idlePrevX = null;
                 idlePrevY = null;
                 ({ k: idleK, period: idlePeriod } = randomK());
-                idleCx = window.innerWidth / 2 + window.scrollX;
-                idleCy = window.innerHeight / 2 + window.scrollY;
             }
         }
 
