@@ -2,6 +2,8 @@
 
 Live demo: https://tdurtschi.github.io/starfield/
 
+Install via npm: [@tdurtschi/starfield](https://www.npmjs.com/package/@tdurtschi/starfield)
+
 Usage:
 ```js
 import starfield from "./index.js";
