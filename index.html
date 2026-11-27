@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="./index.css" />
+  <title>Starfield</title>
+  <style>
+    html {
+      padding: 0;
+      margin: 0;
+      height: 100%;
+      background-color: black;
+    }
+
+    body {
+      padding: 0;
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    #starfield {
+      position: relative;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    .repo-link {
+      position: fixed;
+      top: 1rem;
+      right: 1.25rem;
+      z-index: 10;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      font-size: 0.8rem;
+      color: #8b949e;
+      text-decoration: none;
+      letter-spacing: 0.02em;
+    }
+
+    .repo-link:hover {
+      color: #e6edf3;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="starfield"></div>
+  <a class="repo-link" href="https://github.com/Tdurtschi/starfield" target="_blank" rel="noopener">github.com/Tdurtschi/starfield</a>
+  <script type="module">
+    import starfield from "./index.js";
+    starfield({
+      target: "starfield",
+      fillRatio: 0.8,
+      satelliteInterval: 10000,
+      satelliteSpeed: 0.6
+    });
+  </script>
+</body>
+
+</html>
