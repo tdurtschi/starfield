@@ -1,4 +1,7 @@
 # Starfield
+
+Live demo: https://tdurtschi.github.io/starfield/
+
 Usage:
 ```js
 import starfield from "./index.js";
